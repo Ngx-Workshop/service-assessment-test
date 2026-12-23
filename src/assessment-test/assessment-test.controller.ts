@@ -200,6 +200,6 @@ export class AssessmentTestController {
   @Roles(Role.Admin)
   @ApiOkResponse({ type: AssessmentTestDto })
   fetchAssessmentTest(@Param('id') id: string) {
-    return this.assessmentTestService.fetchAssessmentTest(id);
+    return this.assessmentTestService.adminDefinition(id);
   }
 }

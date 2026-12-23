@@ -39,3 +39,5 @@ finding. No Coding Labs history or seed example feature specs were copied here.
 - [006-service-observability](006-service-observability/spec.md): Implemented and locally verified; Grafana ingestion authorization pending.
 
 - [008-deployment-management](008-deployment-management/spec.md): Implemented locally; automatic verification/deployment, manual publication.
+
+- [Admin definition lock status](009-admin-attempt-status/spec.md)

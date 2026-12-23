@@ -635,6 +635,10 @@
       "AssessmentTestDto": {
         "type": "object",
         "properties": {
+          "hasAttempts": {
+            "type": "boolean",
+            "description": "Admin reads only. A started attempt prevents editing or deleting this definition."
+          },
           "_id": {
             "type": "string"
           },

@@ -98,7 +98,11 @@ describe('assessment HTTP with disposable Mongo and a fake identity provider', (
         .expect(200)
     ).body;
     expect(renamed).toMatchObject({ subject, sectionTitle: 'Rust language' });
-    const legacyUpdate = (await api('patch').send({ ...definition(), subject, _id: created._id, __v: 1 }).expect(200)).body;
+    const legacyUpdate = (
+      await api('patch')
+        .send({ ...definition(), subject, _id: created._id, __v: 1 })
+        .expect(200)
+    ).body;
     expect(legacyUpdate.sectionTitle).toBe('Rust language');
 
     await api('post')
@@ -236,15 +240,27 @@ describe('assessment HTTP with disposable Mongo and a fake identity provider', (
   });
   it('selects sibling tests by ID and advances by completed levels rather than attempt count', async () => {
     const create = async (name: string, level: number, subject = 'ANGULAR') =>
-      (await api('post').send({ ...definition(), name, level, subject }).expect(201)).body;
+      (
+        await api('post')
+          .send({ ...definition(), name, level, subject })
+          .expect(201)
+      ).body;
     const first = await create('First', 1);
     const sibling = await create('Sibling', 1);
     const second = await create('Second', 2);
     const third = await create('Third', 3);
     const foreign = await create('Foreign', 1, 'RXJS');
-    const catalog = async () => (await api('get', '/learner/catalog', 'learner').expect(200)).body.find(s => s.subject === 'ANGULAR');
-    const status = async (id: string) => (await catalog()).tests.find(t => t.id === id).status;
-    const start = (id?: string) => api('post', '/start-test', 'learner').send({ subject: 'ANGULAR', ...(id ? { assessmentTestId: id } : {}) });
+    const catalog = async () =>
+      (await api('get', '/learner/catalog', 'learner').expect(200)).body.find(
+        (s) => s.subject === 'ANGULAR'
+      );
+    const status = async (id: string) =>
+      (await catalog()).tests.find((t) => t.id === id).status;
+    const start = (id?: string) =>
+      api('post', '/start-test', 'learner').send({
+        subject: 'ANGULAR',
+        ...(id ? { assessmentTestId: id } : {}),
+      });
     expect(await status(first._id)).toBe('available');
     expect(await status(sibling._id)).toBe('available');
     expect(await status(second._id)).toBe('locked');
@@ -256,25 +272,64 @@ describe('assessment HTTP with disposable Mongo and a fake identity provider', (
     expect((await start(sibling._id).expect(201)).body._id).toBe(attempt._id);
     await start(first._id).expect(409);
     expect(await status(first._id)).toBe('locked');
-    await api('post', '/submit-test', 'learner').send({ testId: attempt._id, answers: ['B'] }).expect(200);
+    await api('post', '/submit-test', 'learner')
+      .send({ testId: attempt._id, answers: ['B'] })
+      .expect(200);
     expect(await status(first._id)).toBe('available');
     expect(await status(second._id)).toBe('available');
     await start(sibling._id).expect(409);
     const extra = (await start(first._id).expect(201)).body;
-    await api('post', '/submit-test', 'learner').send({ testId: extra._id, answers: ['A'] }).expect(200);
+    await api('post', '/submit-test', 'learner')
+      .send({ testId: extra._id, answers: ['A'] })
+      .expect(200);
     expect(await status(third._id)).toBe('locked');
-    const eligibility = (await api('get', '/user-subjects-eligibility?subjects=ANGULAR', 'learner').expect(200)).body[0];
-    expect(eligibility).toMatchObject({ levelCount: 1, totalCount: 4, enabled: true });
+    const eligibility = (
+      await api(
+        'get',
+        '/user-subjects-eligibility?subjects=ANGULAR',
+        'learner'
+      ).expect(200)
+    ).body[0];
+    expect(eligibility).toMatchObject({
+      levelCount: 1,
+      totalCount: 4,
+      enabled: true,
+    });
     const next = (await start(second._id).expect(201)).body;
-    await api('post', '/submit-test', 'learner').send({ testId: next._id, answers: ['A'] }).expect(200);
+    await api('post', '/submit-test', 'learner')
+      .send({ testId: next._id, answers: ['A'] })
+      .expect(200);
     expect(await status(third._id)).toBe('available');
-    expect(await catalog()).toMatchObject({ completedCount: 3, passedCount: 2, highestPassedLevel: 2, accuracy: 67 });
+    expect(await catalog()).toMatchObject({
+      completedCount: 3,
+      passedCount: 2,
+      highestPassedLevel: 2,
+      accuracy: 67,
+    });
     // Updates can move unused definitions into an occupied level too.
-    await api('patch').send({ ...definition(), name: 'Third', level: 2, _id: third._id, __v: third.__v }).expect(200);
+    await api('patch')
+      .send({
+        ...definition(),
+        name: 'Third',
+        level: 2,
+        _id: third._id,
+        __v: third.__v,
+      })
+      .expect(200);
     expect(await status(third._id)).toBe('available');
-    await db.collection('userassessmenttests').insertOne({ userId: 'orphan', uuid: 'orphan', subject: 'ANGULAR', assessmentTestId: '670000000000000000000099', completed: true });
-    const orphanCatalog = (await api('get', '/learner/catalog', 'orphan').expect(200)).body.find(s => s.subject === 'ANGULAR');
-    expect(orphanCatalog.tests.find(t => t.id === second._id).status).toBe('locked');
+    await db.collection('userassessmenttests').insertOne({
+      userId: 'orphan',
+      uuid: 'orphan',
+      subject: 'ANGULAR',
+      assessmentTestId: '670000000000000000000099',
+      completed: true,
+    });
+    const orphanCatalog = (
+      await api('get', '/learner/catalog', 'orphan').expect(200)
+    ).body.find((s) => s.subject === 'ANGULAR');
+    expect(orphanCatalog.tests.find((t) => t.id === second._id).status).toBe(
+      'locked'
+    );
   });
   it('enforces authentication and admin roles on CRUD and other-user lookups', async () => {
     const created = (await api('post').send(definition()).expect(201)).body;
@@ -291,6 +346,34 @@ describe('assessment HTTP with disposable Mongo and a fake identity provider', (
     ] as const)
       await api(method, path, 'learner').send(definition()).expect(403);
   });
+  it('reports attempt locks per definition without copying learner data', async () => {
+    type ReadTest = { _id: string; hasAttempts?: boolean };
+    const original = (await api('post').send(definition()).expect(201))
+      .body as ReadTest;
+    const detail = async () =>
+      (await api('get', `/${original._id}`).expect(200)).body as ReadTest;
+    expect((await detail()).hasAttempts).toBe(false);
+    await api('post', '/start-test', 'learner')
+      .send({ subject: 'ANGULAR' })
+      .expect(201);
+    expect((await detail()).hasAttempts).toBe(true);
+    const copy = (
+      await api('post')
+        .send({ ...definition(), name: 'Copy' })
+        .expect(201)
+    ).body as ReadTest;
+    const catalog = (await api('get').expect(200)).body as ReadTest[];
+    expect(catalog).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ _id: original._id, hasAttempts: true }),
+        expect.objectContaining({ _id: copy._id, hasAttempts: false }),
+      ])
+    );
+    expect(JSON.stringify(catalog)).not.toContain('learner');
+    await api('delete', `/${original._id}`).expect(409);
+    await api('delete', `/${copy._id}`).expect(204);
+  });
+
   it('resumes owned attempts, redacts questions, locks used definitions, and grades only once', async () => {
     const created = (await api('post').send(definition()).expect(201)).body;
     const attempt = (

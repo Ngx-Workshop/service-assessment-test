@@ -100,13 +100,35 @@ export class AssessmentTestService {
       }).save({ wtimeout: 5000 });
     });
   }
-  fetch() {
-    return this.definitions
+  async fetch() {
+    const tests = await this.definitions
       .find()
       .sort({ subject: 1, level: 1 })
       .maxTimeMS(5000)
       .exec();
+    if (!tests.length) return [];
+    const used = new Set(
+      await this.attempts
+        .distinct('assessmentTestId', {
+          assessmentTestId: { $in: tests.map((test) => String(test._id)) },
+        })
+        .maxTimeMS(5000)
+        .exec()
+    );
+    return tests.map((test) => ({
+      ...test.toJSON(),
+      hasAttempts: used.has(String(test._id)),
+    }));
   }
+
+  async adminDefinition(id: string) {
+    const test = await this.fetchAssessmentTest(id);
+    const used = await this.attempts
+      .exists({ assessmentTestId: String(test._id) })
+      .maxTimeMS(5000);
+    return { ...test.toJSON(), hasAttempts: !!used };
+  }
+
   async fetchAssessmentTest(id: string) {
     const definition = await this.definitions
       .findById(this.id(id))

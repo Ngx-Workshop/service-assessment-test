@@ -8,7 +8,7 @@ export class UserAssessmentTest {
   @Prop({ index: true })
   userId: string;
 
-  @Prop({ required: true })
+  @Prop({ required: true, index: true })
   assessmentTestId: string;
 
   @Prop({ required: true })

@@ -119,3 +119,13 @@ section load/error states and learner start/resume/history through hosted gatewa
 No publication, deployment or production data changes were performed here.
 
 Generated deployment orchestration is centrally managed by the Node CLI; see [deployment-workflows](deployment-workflows.md).
+
+## Admin read status
+
+The Admin-only collection and single-definition GETs return a computed boolean
+`hasAttempts`. It includes unfinished attempts. The collection uses one distinct
+query over the returned definition IDs, backed by an assessmentTestId index.
+The detail read uses existence only. No attempt data is added to the learner
+responses or stored on a definition. A learner can start after the read, so
+update and delete still enforce the write-time check. A copy uses the existing
+create endpoint with definition fields only.

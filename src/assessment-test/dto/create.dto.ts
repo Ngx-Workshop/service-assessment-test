@@ -142,7 +142,10 @@ export class UserSubjectEligibilityDto {
   })
   sectionTitle: string;
 
-  @ApiProperty({ description: 'Number of consecutive levels with at least one completed test' })
+  @ApiProperty({
+    description:
+      'Number of consecutive levels with at least one completed test',
+  })
   levelCount: number;
 
   @ApiProperty()
@@ -177,6 +180,12 @@ export class TestQuestionDto {
 
 // READ/Response DTO for an AssessmentTest
 export class AssessmentTestDto {
+  @ApiPropertyOptional({
+    description:
+      'Admin reads only. A started attempt prevents editing or deleting this definition.',
+  })
+  hasAttempts?: boolean;
+
   @ApiProperty()
   _id: string;
 
@@ -226,7 +235,8 @@ export class StartTestDto {
   subject: string;
 
   @ApiPropertyOptional({
-    description: 'Selected definition ID; required when multiple tests are available',
+    description:
+      'Selected definition ID; required when multiple tests are available',
   })
   @IsOptional()
   @IsMongoId()

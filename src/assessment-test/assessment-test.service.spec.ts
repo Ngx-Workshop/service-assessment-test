@@ -22,9 +22,15 @@ describe('Assessment submission persistence boundary', () => {
     findOneAndUpdate: jest.fn(),
     deleteOne: jest.fn(),
   };
-  const attempts = { findOne: jest.fn(), findOneAndUpdate: jest.fn() };
+  const attempts = {
+    distinct: jest.fn(),
+    exists: jest.fn(),
+    findOne: jest.fn(),
+    findOneAndUpdate: jest.fn(),
+  };
   const definitions = {
     db: { collection: jest.fn(() => leases) },
+    find: jest.fn(),
     findById: jest.fn(),
   };
 
@@ -56,6 +62,37 @@ describe('Assessment submission persistence boundary', () => {
       ],
     }).compile();
     service = module.get(AssessmentTestService);
+  });
+
+  it('reports catalog locks in one query and preserves serialized fields', async () => {
+    const tests = [id, definitionId].map((_id) => ({
+      _id,
+      toJSON: () => ({ _id, sectionTitle: 'Angular' }),
+    }));
+    definitions.find.mockReturnValue({ sort: () => query(tests) });
+    attempts.distinct.mockReturnValue(query([definitionId]));
+    await expect(service.fetch()).resolves.toEqual([
+      { _id: id, sectionTitle: 'Angular', hasAttempts: false },
+      { _id: definitionId, sectionTitle: 'Angular', hasAttempts: true },
+    ]);
+    expect(attempts.distinct).toHaveBeenCalledTimes(1);
+    expect(attempts.distinct).toHaveBeenCalledWith('assessmentTestId', {
+      assessmentTestId: { $in: [id, definitionId] },
+    });
+  });
+
+  it('only includes a boolean about attempts in admin detail', async () => {
+    definitions.findById.mockReturnValue(
+      query({ _id: id, toJSON: () => ({ _id: id }) })
+    );
+    attempts.exists.mockReturnValue({
+      maxTimeMS: () => Promise.resolve({ _id: 'private' }),
+    });
+    await expect(service.adminDefinition(id)).resolves.toEqual({
+      _id: id,
+      hasAttempts: true,
+    });
+    expect(attempts.exists).toHaveBeenCalledWith({ assessmentTestId: id });
   });
 
   it('grades and completes once with the canonical/legacy owner and incomplete filter', async () => {
