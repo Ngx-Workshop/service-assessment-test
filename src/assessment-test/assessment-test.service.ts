@@ -6,6 +6,11 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import {
+  assertUnlinked,
+  entrySections,
+  learnerDefinitions,
+} from './entry-assessments';
 import { AssessmentWriteService } from './assessment-write.service';
 import {
   CreateAssessmentTestDto,
@@ -44,6 +49,10 @@ export class AssessmentTestService {
     return { $or: [{ userId }, { userId: { $exists: false }, uuid: userId }] };
   }
   private validateDefinition(input: CreateAssessmentTestDto) {
+    if (input.isEntryAssessment && input.level !== 1)
+      throw new BadRequestException('Entry assessments must be Level 1');
+    if (!input.subject && !input.isEntryAssessment)
+      throw new BadRequestException('Select a subject');
     for (const [i, question] of input.testQuestions.entries()) {
       const choices = question.choices.map((choice) => choice.value);
       if (new Set(choices).size !== choices.length)
@@ -96,10 +105,32 @@ export class AssessmentTestService {
     return this.writes.run('create', async () => {
       return new this.definitions({
         ...input,
-        sectionTitle: input.sectionTitle ?? input.subject,
+        subject: input.subject ?? new Types.ObjectId().toString(),
+        sectionTitle: input.sectionTitle ?? input.subject ?? 'New subject',
       }).save({ wtimeout: 5000 });
     });
   }
+  async entryOptions() {
+    const tests = await this.definitions
+      .find({ isEntryAssessment: true, level: 1 })
+      .select('_id name subject isEntryAssessment')
+      .sort({ name: 1, _id: 1 })
+      .maxTimeMS(5000)
+      .exec();
+    const sections = await entrySections(tests);
+    return tests
+      .filter(
+        (test) =>
+          sections.has(test.subject) || /^[a-f0-9]{24}$/.test(test.subject)
+      )
+      .map((test) => ({
+        _id: String(test._id),
+        name: test.name,
+        subject: test.subject,
+        forNewSubject: !sections.has(test.subject),
+      }));
+  }
+
   async fetch() {
     const tests = await this.definitions
       .find()
@@ -115,8 +146,12 @@ export class AssessmentTestService {
         .maxTimeMS(5000)
         .exec()
     );
+    const sections = await entrySections(tests);
     return tests.map((test) => ({
       ...test.toJSON(),
+      ...(sections.has(test.subject)
+        ? { sectionTitle: sections.get(test.subject)?.sectionTitle }
+        : {}),
       hasAttempts: used.has(String(test._id)),
     }));
   }
@@ -143,17 +178,27 @@ export class AssessmentTestService {
       const existing = await this.fetchAssessmentTest(input._id);
       await this.unused(input._id);
       const { _id, __v, ...fields } = input;
+      const isEntryAssessment =
+        fields.isEntryAssessment ?? existing.isEntryAssessment;
+      if (isEntryAssessment && fields.level !== 1)
+        throw new BadRequestException('Entry assessments must be Level 1');
+      if (
+        existing.isEntryAssessment &&
+        (!isEntryAssessment || fields.subject !== existing.subject)
+      )
+        await assertUnlinked(existing);
       const updated = await this.definitions
         .findOneAndUpdate(
           { _id, __v },
           {
             $set: {
               ...fields,
+              subject: fields.subject ?? new Types.ObjectId().toString(),
               sectionTitle:
                 fields.sectionTitle ??
                 (existing.subject === fields.subject
                   ? existing.sectionTitle || fields.subject
-                  : fields.subject),
+                  : (fields.subject ?? 'New subject')),
               lastUpdated: new Date(),
             },
             $inc: { __v: 1 },
@@ -172,8 +217,9 @@ export class AssessmentTestService {
   async delete(id: string) {
     this.id(id);
     return this.writes.run('delete', async () => {
-      await this.fetchAssessmentTest(id);
+      const existing = await this.fetchAssessmentTest(id);
       await this.unused(id);
+      await assertUnlinked(existing);
       await this.definitions.deleteOne({ _id: id }).maxTimeMS(5000).exec();
     });
   }
@@ -181,7 +227,7 @@ export class AssessmentTestService {
     return this.attempts.find(this.owner(userId)).maxTimeMS(5000).exec();
   }
   async fetchUserSubjectsEligibility(userId: string, subjects: string[]) {
-    const [attempts, definitions] = await Promise.all([
+    const [attempts, allDefinitions] = await Promise.all([
       this.attempts
         .find({ ...this.owner(userId), subject: { $in: subjects } })
         .maxTimeMS(5000)
@@ -191,6 +237,7 @@ export class AssessmentTestService {
         .maxTimeMS(5000)
         .exec(),
     ]);
+    const definitions = await learnerDefinitions(allDefinitions, attempts);
     return [...new Set(subjects)].map((subject) => {
       const owned = attempts.filter((t) => t.subject === subject);
       const tests = definitions.filter((d) => d.subject === subject);
@@ -225,11 +272,12 @@ export class AssessmentTestService {
           );
         return incomplete;
       }
-      const definitions = await this.definitions
+      const allDefinitions = await this.definitions
         .find({ subject })
         .sort({ level: 1, _id: 1 })
         .maxTimeMS(5000)
         .exec();
+      const definitions = await learnerDefinitions(allDefinitions, attempts);
       const unlockedLevel = this.unlockedLevel(attempts, definitions);
       const candidates = definitions.filter((d) =>
         this.selectable(d, attempts, unlockedLevel)
@@ -315,10 +363,11 @@ export class AssessmentTestService {
     });
   }
   async catalog(userId: string): Promise<LearnerSubjectDto[]> {
-    const [attempts, definitions] = await Promise.all([
+    const [attempts, allDefinitions] = await Promise.all([
       this.attempts.find(this.owner(userId)).maxTimeMS(5000).exec(),
       this.definitions.find().sort({ level: 1, _id: 1 }).maxTimeMS(5000).exec(),
     ]);
+    const definitions = await learnerDefinitions(allDefinitions, attempts);
     const subjects = [
       ...new Set([
         ...definitions.map((d) => d.subject),

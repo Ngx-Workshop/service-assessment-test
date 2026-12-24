@@ -22,6 +22,9 @@ export class AssessmentTest {
   @Prop({ default: '', trim: true, maxlength: 120 })
   sectionTitle: string;
 
+  @Prop({ default: false })
+  isEntryAssessment: boolean;
+
   @Prop({ default: 1 })
   level: number;
 

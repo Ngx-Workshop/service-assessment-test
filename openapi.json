@@ -105,6 +105,30 @@
         ]
       }
     },
+    "/assessment-test/entry-options": {
+      "get": {
+        "operationId": "AssessmentTestController_entryOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EntryAssessmentOptionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Assessment Tests"
+        ]
+      }
+    },
     "/assessment-test/learner/catalog": {
       "get": {
         "operationId": "AssessmentTestController_catalog",
@@ -565,9 +589,14 @@
           "name": {
             "type": "string"
           },
+          "isEntryAssessment": {
+            "type": "boolean",
+            "default": false,
+            "description": "Entry tests must be Level 1."
+          },
           "subject": {
             "type": "string",
-            "description": "Document section _id; legacy string keys are supported"
+            "description": "Section ID. Omit only for an entry assessment to reserve a new subject."
           },
           "sectionTitle": {
             "type": "string",
@@ -586,7 +615,6 @@
         },
         "required": [
           "name",
-          "subject",
           "level",
           "testQuestions"
         ]
@@ -635,6 +663,10 @@
       "AssessmentTestDto": {
         "type": "object",
         "properties": {
+          "isEntryAssessment": {
+            "type": "boolean",
+            "default": false
+          },
           "hasAttempts": {
             "type": "boolean",
             "description": "Admin reads only. A started attempt prevents editing or deleting this definition."
@@ -687,9 +719,14 @@
           "name": {
             "type": "string"
           },
+          "isEntryAssessment": {
+            "type": "boolean",
+            "default": false,
+            "description": "Entry tests must be Level 1."
+          },
           "subject": {
             "type": "string",
-            "description": "Document section _id; legacy string keys are supported"
+            "description": "Section ID. Omit only for an entry assessment to reserve a new subject."
           },
           "sectionTitle": {
             "type": "string",
@@ -715,11 +752,33 @@
         },
         "required": [
           "name",
-          "subject",
           "level",
           "testQuestions",
           "_id",
           "__v"
+        ]
+      },
+      "EntryAssessmentOptionDto": {
+        "type": "object",
+        "properties": {
+          "_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "forNewSubject": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "_id",
+          "name",
+          "subject",
+          "forNewSubject"
         ]
       },
       "LearnerTestDto": {

@@ -179,7 +179,15 @@ export class TestQuestionDto {
 }
 
 // READ/Response DTO for an AssessmentTest
+export class EntryAssessmentOptionDto {
+  @ApiProperty() _id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() subject: string;
+  @ApiProperty() forNewSubject: boolean;
+}
+
 export class AssessmentTestDto {
+  @ApiPropertyOptional({ default: false }) isEntryAssessment?: boolean;
   @ApiPropertyOptional({
     description:
       'Admin reads only. A started attempt prevents editing or deleting this definition.',

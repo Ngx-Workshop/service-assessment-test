@@ -129,3 +129,7 @@ The detail read uses existence only. No attempt data is added to the learner
 responses or stored on a definition. A learner can start after the read, so
 update and delete still enforce the write-time check. A copy uses the existing
 create endpoint with definition fields only.
+
+## Entry assessments
+
+Admins mark Level 1 definitions with `isEntryAssessment`. Omitting `subject` reserves an ObjectId. The admin-only `GET /assessment-test/entry-options` returns identifiers, names and the new-subject flag without questions. Public document section metadata from `DOCKER_NET_NAME_DOCUMENT` (default `http://document:3007`) determines which entry tests can start. Linked tests must be replaced before deletion, reassignment or removing the flag. Attempt locks and owner checks are unchanged.

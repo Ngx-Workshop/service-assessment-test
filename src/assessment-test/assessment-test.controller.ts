@@ -33,6 +33,7 @@ import {
 import { AssessmentTestService } from './assessment-test.service';
 import {
   AssessmentTestDto,
+  EntryAssessmentOptionDto,
   StartTestDto,
   SubmitTestDto,
   UserAssessmentTestDto,
@@ -77,6 +78,13 @@ export class AssessmentTestController {
   @ApiNoContentResponse()
   delete(@Body() id: string) {
     return this.assessmentTestService.delete(id);
+  }
+
+  @Get('entry-options')
+  @Roles(Role.Admin)
+  @ApiOkResponse({ type: EntryAssessmentOptionDto, isArray: true })
+  entryOptions() {
+    return this.assessmentTestService.entryOptions();
   }
 
   @Get('learner/catalog')

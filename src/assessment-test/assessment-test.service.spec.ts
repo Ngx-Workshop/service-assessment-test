@@ -64,6 +64,43 @@ describe('Assessment submission persistence boundary', () => {
     service = module.get(AssessmentTestService);
   });
 
+  it('lists Level 1 entry options without questions and distinguishes pending subjects', async () => {
+    const tests = [
+      { _id: id, subject: 'angular', name: 'Basics', isEntryAssessment: true },
+      {
+        _id: definitionId,
+        subject: id,
+        name: 'First steps',
+        isEntryAssessment: true,
+      },
+    ];
+    const select = jest.fn().mockReturnValue({ sort: () => query(tests) });
+    definitions.find.mockReturnValue({ select });
+    const sections = jest.spyOn(global, 'fetch').mockResolvedValue(
+      Response.json({
+        sections: { angular: { _id: 'angular', sectionTitle: 'Angular' } },
+      })
+    );
+    try {
+      await expect(service.entryOptions()).resolves.toEqual([
+        { _id: id, name: 'Basics', subject: 'angular', forNewSubject: false },
+        {
+          _id: definitionId,
+          name: 'First steps',
+          subject: id,
+          forNewSubject: true,
+        },
+      ]);
+      expect(definitions.find).toHaveBeenCalledWith({
+        isEntryAssessment: true,
+        level: 1,
+      });
+      expect(select).toHaveBeenCalledWith('_id name subject isEntryAssessment');
+    } finally {
+      sections.mockRestore();
+    }
+  });
+
   it('reports catalog locks in one query and preserves serialized fields', async () => {
     const tests = [id, definitionId].map((_id) => ({
       _id,

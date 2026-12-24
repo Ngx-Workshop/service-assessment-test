@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsInt,
   IsMongoId,
   IsNotEmpty,
@@ -66,11 +67,24 @@ export class CreateAssessmentTestDto {
   @IsNotEmpty()
   @MaxLength(160)
   name: string;
-  @ApiProperty({
-    description: 'Document section _id; legacy string keys are supported',
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Entry tests must be Level 1.',
   })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  isEntryAssessment?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Section ID. Omit only for an entry assessment to reserve a new subject.',
+  })
+  @ValidateIf(
+    (input: CreateAssessmentTestDto, value) =>
+      input.isEntryAssessment !== true || value !== undefined
+  )
   @SectionId()
-  subject: string;
+  subject?: string;
 
   @ApiPropertyOptional({
     description:

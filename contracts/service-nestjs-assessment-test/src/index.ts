@@ -8,6 +8,7 @@ export type { AttemptQuestionsDto } from './models/AttemptQuestionsDto';
 export type { ChoiceInputDto } from './models/ChoiceInputDto';
 export type { CreateAssessmentTestDto } from './models/CreateAssessmentTestDto';
 export type { DraftAnswersDto } from './models/DraftAnswersDto';
+export type { EntryAssessmentOptionDto } from './models/EntryAssessmentOptionDto';
 export type { LearnerAttemptDto } from './models/LearnerAttemptDto';
 export type { LearnerQuestionDto } from './models/LearnerQuestionDto';
 export type { LearnerResultDto } from './models/LearnerResultDto';
